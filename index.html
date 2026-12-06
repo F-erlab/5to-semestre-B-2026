@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Plan de estudio 5to B</title>
 <meta name="claude:viewport-fit-sides" content="cover">
+<meta name="app-version" content="3">
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#1d6fd6">
 <link rel="icon" href="icon-192.png" type="image/png">
@@ -174,6 +175,8 @@ dialog::backdrop{background:rgba(8,16,26,.5)}
 .dlg .lgi{display:flex;align-items:center;gap:8px;font-size:13.5px;padding:6px 10px;border:1px solid var(--line);border-left:5px solid var(--c);border-radius:8px}
 .dlg .lgi span{flex:1;min-width:0}
 .dlg .lgi button{border:0;background:none;color:var(--muted);cursor:pointer;font-size:16px;line-height:1;padding:2px 6px}
+.upd{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(84px + env(safe-area-inset-bottom,0px));z-index:20;display:flex;align-items:center;gap:10px;background:var(--ink);color:var(--bg);font-size:13.5px;font-weight:600;padding:8px 8px 8px 14px;border-radius:12px;box-shadow:0 6px 24px rgba(8,16,26,.25);width:max-content;max-width:calc(100vw - 24px)}
+.upd .btn{align-self:center}
 .tabs{display:flex;gap:4px;background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:4px;position:sticky;top:8px;z-index:5;margin-top:-8px}
 .tab{flex:1;font:inherit;font-size:14px;font-weight:600;display:flex;align-items:center;justify-content:center;gap:8px;padding:8px 10px;border:0;border-radius:9px;background:none;color:var(--muted);cursor:pointer;min-width:0}
 .tab svg{width:20px;height:20px;flex:none;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
@@ -806,6 +809,7 @@ document.addEventListener('click',ev=>{
   if(b.dataset.dunlog!=null){const a=S.log[DLG.d]; if(a){a.splice(+b.dataset.dunlog,1); if(!a.length) delete S.log[DLG.d];} save(); render(); return;}
   if(b.id==='restoreEx'){if(confirm('Los exámenes del calendario original que cambiaste o borraste vuelven a como estaban. Los que agregaste vos no se tocan. ¿Continuar?')){EV0.forEach(e=>delete S.evx[e.id]); save(); render();} return;}
   if(b.id==='installBtn'){installApp(); return;}
+  if(b.id==='updBtn'){reloadApp(); return;}
   if(b.id==='xDown'){downloadFile(); return;}
   if(b.id==='xCopy'){copyCode(); return;}
   if(b.id==='xPick'){document.getElementById('xFile').click(); return;}
@@ -854,7 +858,32 @@ async function installApp(){ if(!deferredInstall) return; deferredInstall.prompt
 window.addEventListener('beforeinstallprompt',e=>{e.preventDefault(); deferredInstall=e; paintInstall();});
 window.addEventListener('appinstalled',()=>{deferredInstall=null; paintInstall();});
 paintInstall();
-if('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) window.addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));
+// Actualización automática: la app instalada en iPhone no se recarga sola, así que al abrirla
+// se fijá si hay una versión nueva publicada y, si la hay, recarga (tus datos no se pierden).
+const APP_VERSION=document.querySelector('meta[name="app-version"]').content;
+const online=/^https?:$/.test(location.protocol);
+let swReg=null, lastVerCheck=0, reloading=false;
+// "ocupada" = hay una ventana abierta o estás escribiendo en un campo (no cuenta tildar casillas)
+const busy=()=>{ const a=document.activeElement; return dlg.open||!!(a&&a.matches&&a.matches('textarea,select,input:not([type=checkbox]):not([type=radio]):not([type=button])')); };
+function reloadApp(){ if(reloading) return; reloading=true; location.reload(); }
+function newVersion(){
+  if(!busy()){ reloadApp(); return; }
+  if(document.getElementById('upd')) return;
+  const t=el('div',{id:'upd',className:'upd',role:'status'},'Hay una versión nueva de la app. <button type="button" class="btn" id="updBtn">Actualizar</button>');
+  document.body.append(t);
+}
+async function checkVersion(force){
+  if(!online||(!force&&Date.now()-lastVerCheck<30000)) return; lastVerCheck=Date.now();
+  if(swReg) swReg.update().catch(()=>{});
+  try{ const t=await (await fetch(location.pathname,{cache:'no-store'})).text(); const m=t.match(/name="app-version" content="([^"]+)"/); if(m&&m[1]!==APP_VERSION) newVersion(); }catch(e){}
+}
+if('serviceWorker' in navigator && online){
+  const hadSW=!!navigator.serviceWorker.controller;
+  navigator.serviceWorker.addEventListener('controllerchange',()=>{ if(hadSW&&!busy()) reloadApp(); });
+  window.addEventListener('load',()=>{ navigator.serviceWorker.register('sw.js',{updateViaCache:'none'}).then(r=>{swReg=r;}).catch(()=>{}); setTimeout(()=>checkVersion(true),1500); });
+}
+document.addEventListener('visibilitychange',()=>{ if(!document.hidden) checkVersion(); });
+setInterval(()=>{ if(!document.hidden) checkVersion(); },30*60000);
 
 document.addEventListener('toggle',ev=>{const t=ev.target; if(t.dataset&&t.dataset.topbox){t.open?OPEN.add(t.dataset.topbox):OPEN.delete(t.dataset.topbox);}},true);
 render();

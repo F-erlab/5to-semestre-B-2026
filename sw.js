@@ -1,10 +1,12 @@
 // Guarda la página para que funcione sin internet.
 // La página se busca primero en internet (así siempre ves la última versión) y, si no hay conexión, sale de lo guardado.
-const CACHE = 'plan5tob-v2';
+// Al publicar cambios, subí también el número de CACHE (y app-version en index.html).
+const CACHE = 'plan5tob-v3';
 const FILES = ['./', './index.html', './manifest.webmanifest', './icon-192.png', './icon-512.png', './icon-maskable-512.png', './apple-touch-icon.png'];
 
 self.addEventListener('install', e => {
-  e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES)).then(() => self.skipWaiting()));
+  // cache:'reload' baja los archivos de internet, no de la caché del navegador
+  e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES.map(u => new Request(u, { cache: 'reload' })))).then(() => self.skipWaiting()));
 });
 
 self.addEventListener('activate', e => {
@@ -18,12 +20,13 @@ self.addEventListener('activate', e => {
 self.addEventListener('fetch', e => {
   const req = e.request;
   if (req.method !== 'GET') return;
+  if (req.cache === 'no-store') return; // la página busca si hay versión nueva: que vaya directo a internet
   const url = new URL(req.url);
 
-  // La página: primero internet, si falla lo guardado
+  // La página: primero internet (sin la caché de 10 minutos de GitHub), si falla lo guardado
   if (req.mode === 'navigate') {
     e.respondWith(
-      fetch(req)
+      fetch(req.url, { cache: 'no-store', credentials: 'same-origin' })
         .then(res => { const copy = res.clone(); caches.open(CACHE).then(c => c.put('./index.html', copy)); return res; })
         .catch(() => caches.match('./index.html').then(r => r || caches.match('./')))
     );
