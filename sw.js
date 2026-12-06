@@ -1,7 +1,7 @@
 // Guarda la página para que funcione sin internet.
 // La página se busca primero en internet (así siempre ves la última versión) y, si no hay conexión, sale de lo guardado.
 // Al publicar cambios, subí también el número de CACHE (y app-version en index.html).
-const CACHE = 'plan5tob-v3';
+const CACHE = 'plan5tob-v4';
 const FILES = ['./', './index.html', './manifest.webmanifest', './icon-192.png', './icon-512.png', './icon-maskable-512.png', './apple-touch-icon.png'];
 
 self.addEventListener('install', e => {
